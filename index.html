@@ -1,0 +1,313 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Maker - Free Online PDF Converter</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f3f5fb;
+  color: #202536;
+}
+
+header {
+  background: #263fbd;
+  color: white;
+  text-align: center;
+  padding: 28px 15px;
+}
+
+header h1 {
+  margin: 0 0 8px;
+}
+
+.container {
+  max-width: 650px;
+  margin: 25px auto;
+  padding: 15px;
+}
+
+.card {
+  background: white;
+  padding: 20px;
+  border-radius: 14px;
+  margin-bottom: 18px;
+  box-shadow: 0 3px 15px #0000000c;
+}
+
+h2 {
+  font-size: 19px;
+}
+
+input, textarea {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #ccd2df;
+  border-radius: 8px;
+  margin: 8px 0;
+  font-size: 15px;
+}
+
+textarea {
+  min-height: 190px;
+  resize: vertical;
+}
+
+button {
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  border-radius: 9px;
+  background: #263fbd;
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 10px;
+}
+
+button:disabled {
+  opacity: .6;
+}
+
+#status {
+  text-align: center;
+  color: #263fbd;
+  font-weight: bold;
+  margin: 15px;
+}
+
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #777;
+  font-size: 13px;
+}
+
+#pdfContent {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 794px;
+  padding: 35px;
+  background: white;
+  color: #222;
+  font-family: Arial, sans-serif;
+}
+
+#pdfContent h1 {
+  font-size: 26px;
+  margin-bottom: 20px;
+}
+
+#pdfContent .article {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.pdf-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 20px auto;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>📄 PDF Maker</h1>
+  <p>Free Online Image & Article to PDF Converter</p>
+</header>
+
+<main class="container">
+
+<section class="card">
+  <h2>✍️ Write Your Article</h2>
+
+  <input
+    id="title"
+    type="text"
+    placeholder="Enter article title"
+  >
+
+  <textarea
+    id="article"
+    placeholder="Write or paste your article here..."
+  ></textarea>
+</section>
+
+<section class="card">
+  <h2>🖼️ Upload Your Images</h2>
+
+  <p>Select one or multiple photos.</p>
+
+  <input
+    id="images"
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    multiple
+  >
+
+  <p id="imageCount">No images selected.</p>
+</section>
+
+<section class="card">
+  <h2>📥 Create Your PDF</h2>
+
+  <p>Article and images will be combined into one PDF.</p>
+
+  <button id="convert" onclick="createPDF()">
+    Convert to PDF
+  </button>
+
+  <p id="status"></p>
+</section>
+
+</main>
+
+<footer>
+  © 2026 PDF Maker<br>
+  Free to use • No account required
+</footer>
+
+<div id="pdfContent"></div>
+
+<script>
+
+const imageInput = document.getElementById("images");
+
+imageInput.addEventListener("change", function() {
+  const count = this.files.length;
+
+  document.getElementById("imageCount").textContent =
+    count + (count === 1
+      ? " image selected."
+      : " images selected.");
+});
+
+async function createPDF() {
+
+  const article =
+    document.getElementById("article").value.trim();
+
+  const title =
+    document.getElementById("title").value.trim();
+
+  const files = Array.from(imageInput.files);
+
+  if (!article && files.length === 0) {
+    document.getElementById("status").textContent =
+      "Please write an article or select images.";
+    return;
+  }
+
+  const button = document.getElementById("convert");
+  const status = document.getElementById("status");
+  const content = document.getElementById("pdfContent");
+
+  button.disabled = true;
+  status.textContent = "Your PDF is being created...";
+
+  const urls = [];
+
+  try {
+
+    content.replaceChildren();
+
+    const heading = document.createElement("h1");
+    heading.textContent = title || "My Document";
+    content.appendChild(heading);
+
+    if (article) {
+      const paragraph = document.createElement("div");
+      paragraph.className = "article";
+      paragraph.textContent = article;
+      content.appendChild(paragraph);
+    }
+
+    for (const file of files) {
+
+      if (file.size > 15 * 1024 * 1024) {
+        throw new Error("Each image must be under 15 MB.");
+      }
+
+      const url = URL.createObjectURL(file);
+      urls.push(url);
+
+      const img = document.createElement("img");
+      img.className = "pdf-image";
+      img.src = url;
+
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+      });
+
+      content.appendChild(img);
+    }
+
+    await html2pdf()
+      .set({
+        margin: 12,
+        filename: "my-document.pdf",
+
+        image: {
+          type: "jpeg",
+          quality: 0.95
+        },
+
+        html2canvas: {
+          scale: 1.5,
+          useCORS: true,
+          backgroundColor: "#ffffff"
+        },
+
+        jsPDF: {
+          unit: "mm",
+          format: "a4",
+          orientation: "portrait"
+        },
+
+        pagebreak: {
+          mode: ["css", "legacy"]
+        }
+
+      })
+      .from(content)
+      .save();
+
+    status.textContent = "PDF downloaded successfully!";
+
+  } catch (error) {
+
+    status.textContent =
+      error.message || "Could not create PDF. Please try again.";
+
+  } finally {
+
+    urls.forEach(url => URL.revokeObjectURL(url));
+    content.replaceChildren();
+    button.disabled = false;
+
+  }
+}
+
+</script>
+
+</body>
+</html>
+
