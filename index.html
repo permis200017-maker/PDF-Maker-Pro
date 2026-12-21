@@ -3,90 +3,49 @@
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PDF Maker</title>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-
 <style>
-* { box-sizing: border-box; }
-
 body {
   margin: 0;
-  padding: 15px;
+  padding: 20px;
   font-family: Arial, sans-serif;
-  background: #f3f5fb;
-  color: #222;
+  background: #f2f4fa;
 }
-
 header {
   background: #263fbd;
   color: white;
-  padding: 25px;
+  padding: 20px;
   text-align: center;
   border-radius: 12px;
 }
-
 .card {
   background: white;
   padding: 18px;
   margin: 18px 0;
   border-radius: 12px;
 }
-
 input, textarea {
   width: 100%;
   padding: 12px;
-  margin: 8px 0;
-  border: 1px solid #ccc;
-  border-radius: 8px;
+  margin: 10px 0;
+  box-sizing: border-box;
   font-size: 16px;
 }
-
 textarea { min-height: 160px; }
-
 button {
   width: 100%;
-  padding: 14px;
+  padding: 15px;
+  border: 0;
+  border-radius: 8px;
   background: #263fbd;
   color: white;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  margin-top: 10px;
+  font-size: 17px;
 }
-
-#pdfContent {
-  display: none;
-  background: white;
-  color: #222;
-  padding: 25px;
-  width: 100%;
-  overflow-wrap: anywhere;
-}
-
-#pdfContent h1 {
-  font-size: 25px;
-  margin-bottom: 20px;
-}
-
-.article {
-  white-space: pre-wrap;
-  line-height: 1.7;
-  font-size: 16px;
-}
-
-.pdf-image {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  margin: 20px auto;
-}
-
 #status {
   text-align: center;
   font-weight: bold;
-  margin: 15px 0;
 }
 </style>
 </head>
@@ -94,38 +53,59 @@ button {
 <body>
 
 <header>
-  <h1>📄 PDF Maker</h1>
-  <p>Free Image & Article to PDF Converter</p>
+<h1>📄 PDF Maker</h1>
+<p>Free Article & Image to PDF</p>
 </header>
 
 <div class="card">
-  <h2>✍️ Write Article</h2>
-  <input id="title" placeholder="Article Title">
-  <textarea id="article" placeholder="Write your article here..."></textarea>
+<h2>Write Article</h2>
+<input id="title" placeholder="Enter title">
+<textarea id="article" placeholder="Write your article..."></textarea>
 </div>
 
 <div class="card">
-  <h2>🖼️ Select Photos</h2>
-  <input id="images" type="file"
-  accept="image/jpeg,image/png,image/webp" multiple>
-  <p id="count">No images selected</p>
+<h2>Upload Photos</h2>
+<input id="images" type="file"
+accept="image/jpeg,image/png,image/webp" multiple>
+<p id="count">No photos selected</p>
 </div>
 
 <div class="card">
-  <h2>📥 Download PDF</h2>
-  <button id="convert" onclick="createPDF()">Create PDF</button>
-  <p id="status"></p>
+<h2>Download PDF</h2>
+<button id="convert" onclick="createPDF()">
+Create PDF
+</button>
+<p id="status"></p>
 </div>
-
-<div id="pdfContent"></div>
 
 <script>
 const imageInput = document.getElementById("images");
 
-imageInput.addEventListener("change", function() {
+imageInput.addEventListener("change", () => {
   document.getElementById("count").textContent =
-    this.files.length + " images selected";
+    imageInput.files.length + " photos selected";
 });
+
+function escapeHTML(value) {
+  return value.replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function readImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Photo could not be read"));
+
+    reader.readAsDataURL(file);
+  });
+}
 
 async function createPDF() {
   const title = document.getElementById("title").value.trim();
@@ -134,99 +114,101 @@ async function createPDF() {
 
   const status = document.getElementById("status");
   const button = document.getElementById("convert");
-  const content = document.getElementById("pdfContent");
 
   if (!article && files.length === 0) {
-    status.textContent = "Please write an article or select photos.";
+    status.textContent = "Write an article or select a photo first.";
     return;
   }
 
-  if (typeof html2pdf === "undefined") {
-    status.textContent = "PDF library load nahi hui. Internet check karein.";
+  // Open the print window directly from the button click
+  const printWindow = window.open("", "_blank");
+
+  if (!printWindow) {
+    status.textContent = "Allow pop-ups in Chrome and try again.";
     return;
   }
 
   button.disabled = true;
-  status.textContent = "Creating your PDF...";
-
-  const urls = [];
+  status.textContent = "Preparing your document...";
 
   try {
-    content.replaceChildren();
-
-    const heading = document.createElement("h1");
-    heading.textContent = title || "My Document";
-    content.appendChild(heading);
-
-    if (article) {
-      const text = document.createElement("div");
-      text.className = "article";
-      text.textContent = article;
-      content.appendChild(text);
-    }
+    const images = [];
 
     for (const file of files) {
-      if (file.size > 15 * 1024 * 1024) {
-        throw new Error("Each photo must be under 15 MB.");
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error("Each photo must be under 10 MB.");
       }
 
-      const url = URL.createObjectURL(file);
-      urls.push(url);
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        throw new Error("Please select JPG, PNG or WEBP photos.");
+      }
 
-      const img = document.createElement("img");
-      img.className = "pdf-image";
-      img.src = url;
-
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = reject;
-      });
-
-      content.appendChild(img);
+      images.push(await readImage(file));
     }
 
-    // Make document visible while PDF is generated
-    content.style.display = "block";
-    content.style.position = "static";
-    content.style.width = "100%";
+    const photoHTML = images.map(src =>
+      `<img src="${src}" class="photo">`
+    ).join("");
+
+    printWindow.document.open();
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html lang="hi">
+      <head>
+        <meta charset="UTF-8">
+        <title>My PDF</title>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            color: #222;
+            padding: 25px;
+            line-height: 1.7;
+          }
+          h1 { font-size: 26px; }
+          .article {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-size: 16px;
+          }
+          .photo {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            margin: 20px auto;
+          }
+          @page {
+            size: A4;
+            margin: 15mm;
+          }
+        </style>
+      </head>
+      <body>
+        <h1>${escapeHTML(title || "My Document")}</h1>
+        <div class="article">${escapeHTML(article)}</div>
+        ${photoHTML}
+      </body>
+      </html>
+    `);
+
+    printWindow.document.close();
+
+    await new Promise(resolve => {
+      printWindow.onload = resolve;
+      setTimeout(resolve, 1500);
+    });
 
     await new Promise(resolve => setTimeout(resolve, 500));
 
-    await html2pdf()
-      .set({
-        margin: 10,
-        filename: "my-document.pdf",
-        image: {
-          type: "jpeg",
-          quality: 0.95
-        },
-        html2canvas: {
-          scale: 2,
-          backgroundColor: "#ffffff",
-          useCORS: true,
-          logging: false
-        },
-        jsPDF: {
-          unit: "mm",
-          format: "a4",
-          orientation: "portrait"
-        },
-        pagebreak: {
-          mode: ["css", "legacy"]
-        }
-      })
-      .from(content)
-      .save();
+    status.textContent = "Choose Save as PDF in the print screen.";
 
-    status.textContent = "PDF downloaded successfully!";
+    printWindow.focus();
+    printWindow.print();
 
   } catch (error) {
-    status.textContent = "Error: " + error.message;
-
+    printWindow.close();
+    status.textContent = error.message || "Something went wrong.";
   } finally {
-    urls.forEach(url => URL.revokeObjectURL(url));
-    content.replaceChildren();
-    content.style.display = "none";
     button.disabled = false;
   }
 }
@@ -234,4 +216,3 @@ async function createPDF() {
 
 </body>
 </html>
-
