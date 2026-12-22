@@ -1,0 +1,8 @@
+{
+  "name": "pdfmakerpro",
+  "compatibility_date": "2026-12-22",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS"
+  }
+}
